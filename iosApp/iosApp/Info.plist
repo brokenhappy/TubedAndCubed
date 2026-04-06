@@ -4,5 +4,9 @@
 <dict>
 	<key>CADisableMinimumFrameDurationOnPhone</key>
 	<true/>
+	<key>NSBluetoothAlwaysUsageDescription</key>
+	<string>TubedAndCubed needs Bluetooth to connect to your GAN smart cube.</string>
+	<key>NSBluetoothPeripheralUsageDescription</key>
+	<string>TubedAndCubed needs Bluetooth to connect to your GAN smart cube.</string>
 </dict>
 </plist>
