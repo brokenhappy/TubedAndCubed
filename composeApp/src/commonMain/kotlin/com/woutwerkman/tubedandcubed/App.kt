@@ -175,8 +175,12 @@ private fun ScanScreen(
                         .fillMaxWidth()
                         .padding(vertical = 4.dp)
                         .clickable {
-                            scanJob?.cancel()
-                            manager.connect(device)
+                            val job = scanJob
+                            scanJob = null
+                            scope.launch {
+                                job?.cancelAndJoin()
+                                manager.connect(device)
+                            }
                         },
                     elevation = CardDefaults.cardElevation(defaultElevation = 2.dp),
                 ) {
