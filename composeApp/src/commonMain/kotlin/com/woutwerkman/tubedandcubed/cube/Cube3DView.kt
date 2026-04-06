@@ -1,11 +1,27 @@
 package com.woutwerkman.tubedandcubed.cube
 
 import androidx.compose.foundation.Canvas
+import androidx.compose.foundation.focusable
+import androidx.compose.foundation.gestures.detectTransformGestures
 import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.focus.FocusRequester
+import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.input.key.Key
+import androidx.compose.ui.input.key.KeyEventType
+import androidx.compose.ui.input.key.key
+import androidx.compose.ui.input.key.onKeyEvent
+import androidx.compose.ui.input.key.type
+import androidx.compose.ui.input.pointer.PointerEventType
+import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.drawscope.DrawScope
@@ -126,6 +142,11 @@ fun Cube3DView(
     modifier: Modifier = Modifier,
 ) {
     val facelets = cubeState.toFacelets()
+    var dragRotation by remember { mutableStateOf(Quaternion.IDENTITY) }
+    var zoom by remember { mutableStateOf(0.75f) }
+    val focusRequester = remember { FocusRequester() }
+
+    LaunchedEffect(Unit) { focusRequester.requestFocus() }
 
     // Build final rotation quaternion
     val cubeQ = if (gyroQuaternion != null) {
@@ -134,16 +155,52 @@ fun Cube3DView(
     } else {
         Quaternion.IDENTITY
     }
-    val rotation = (DEFAULT_VIEW_ROTATION * cubeQ).normalized()
+    val rotation = (dragRotation * DEFAULT_VIEW_ROTATION * cubeQ).normalized()
 
     Canvas(
         modifier = modifier
             .fillMaxWidth()
-            .aspectRatio(1f),
+            .aspectRatio(1f)
+            .focusRequester(focusRequester)
+            .focusable()
+            .onKeyEvent { event ->
+                if (event.type == KeyEventType.KeyDown) {
+                    when (event.key) {
+                        Key.Equals, Key.Plus -> { zoom = (zoom * 1.1f).coerceAtMost(3f); true }
+                        Key.Minus -> { zoom = (zoom / 1.1f).coerceAtLeast(0.3f); true }
+                        else -> false
+                    }
+                } else false
+            }
+            .pointerInput(Unit) {
+                detectTransformGestures { _, pan, gestureZoom, _ ->
+                    // Drag → rotate
+                    val sensitivity = 0.3f
+                    val rz = Quaternion.fromAxisAngle(0f, 0f, 1f, pan.x * sensitivity)
+                    val rx = Quaternion.fromAxisAngle(1f, 0f, 0f, pan.y * sensitivity)
+                    dragRotation = (rz * rx * dragRotation).normalized()
+
+                    // Pinch → zoom (mobile)
+                    zoom = (zoom * gestureZoom).coerceIn(0.3f, 3f)
+                }
+            }
+            .pointerInput(Unit) {
+                // Scroll wheel → zoom (desktop)
+                awaitPointerEventScope {
+                    while (true) {
+                        val event = awaitPointerEvent()
+                        if (event.type == PointerEventType.Scroll) {
+                            val scrollY = event.changes.firstOrNull()?.scrollDelta?.y ?: 0f
+                            zoom = (zoom * (1f - scrollY * 0.1f)).coerceIn(0.3f, 3f)
+                            event.changes.forEach { it.consume() }
+                        }
+                    }
+                }
+            },
     ) {
         val cx = size.width / 2f
         val cy = size.height / 2f
-        val scale = size.minDimension / 5.5f
+        val scale = size.minDimension / 5.5f * zoom
         val cameraY = 12f
 
         val faceGroups = mutableListOf<FaceGroup>()
