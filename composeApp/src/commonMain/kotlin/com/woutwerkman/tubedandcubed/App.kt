@@ -49,11 +49,13 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.woutwerkman.tubedandcubed.cube.ConnectionState
+import com.woutwerkman.tubedandcubed.cube.Cube3DView
 import com.woutwerkman.tubedandcubed.cube.CubeMove
 import com.woutwerkman.tubedandcubed.cube.CubeState
 import com.woutwerkman.tubedandcubed.cube.DiscoveredCube
 import com.woutwerkman.tubedandcubed.cube.GanCubeManager
 import kotlinx.coroutines.Job
+import kotlinx.coroutines.cancelAndJoin
 import kotlinx.coroutines.launch
 
 val FACE_COLORS = arrayOf(
@@ -75,6 +77,7 @@ fun App() {
         val moves by manager.moves.collectAsState()
         val battery by manager.battery.collectAsState()
         val hardware by manager.hardware.collectAsState()
+        val gyro by manager.gyro.collectAsState()
 
         Column(
             modifier = Modifier
@@ -108,6 +111,7 @@ fun App() {
                         moves = moves,
                         battery = battery,
                         hardwareName = hardware?.name,
+                        gyro = gyro,
                         onDisconnect = { manager.disconnect() },
                     )
                 }
@@ -206,6 +210,7 @@ private fun ConnectedScreen(
     moves: List<CubeMove>,
     battery: Int,
     hardwareName: String?,
+    gyro: FloatArray?,
     onDisconnect: () -> Unit,
 ) {
     Column(
@@ -245,12 +250,29 @@ private fun ConnectedScreen(
             }
         }
 
-        Spacer(Modifier.height(24.dp))
+        Spacer(Modifier.height(16.dp))
 
-        // Cube visualization
+        // 3D Cube visualization
+        Box(
+            modifier = Modifier
+                .fillMaxWidth()
+                .clip(RoundedCornerShape(16.dp))
+                .background(Color(0xFF2A2A2A))
+                .padding(8.dp),
+            contentAlignment = Alignment.Center,
+        ) {
+            Cube3DView(
+                cubeState = cubeState,
+                gyroQuaternion = gyro,
+            )
+        }
+
+        Spacer(Modifier.height(16.dp))
+
+        // 2D net (small, for reference)
         CubeNetView(cubeState)
 
-        Spacer(Modifier.height(24.dp))
+        Spacer(Modifier.height(16.dp))
 
         // Move log
         Text(

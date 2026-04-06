@@ -48,6 +48,9 @@ class GanCubeManager(private val scope: CoroutineScope) {
     private val _hardware = MutableStateFlow<CubeHardwareInfo?>(null)
     val hardware: StateFlow<CubeHardwareInfo?> = _hardware.asStateFlow()
 
+    private val _gyro = MutableStateFlow<FloatArray?>(null)
+    val gyro: StateFlow<FloatArray?> = _gyro.asStateFlow()
+
     private var peripheral: Peripheral? = null
     private var encrypter: GanEncrypter? = null
     private var generation: GanGeneration? = null
@@ -208,10 +211,6 @@ class GanCubeManager(private val scope: CoroutineScope) {
                     _moves.update { current ->
                         (current + message.moves).takeLast(100)
                     }
-                    // Apply moves to cube state
-                    for (move in message.moves) {
-                        _cubeState.update { state -> applyMove(state, move) }
-                    }
                 }
                 lastMoveSerial = message.serial
             }
@@ -224,91 +223,11 @@ class GanCubeManager(private val scope: CoroutineScope) {
             is GanMessage.Disconnect -> {
                 disconnect()
             }
-            is GanMessage.Gyro, is GanMessage.Unknown -> { /* ignore */ }
+            is GanMessage.Gyro -> {
+                _gyro.value = floatArrayOf(message.qw, message.qx, message.qy, message.qz)
+            }
+            is GanMessage.Unknown -> { /* ignore */ }
         }
     }
 
-    private fun applyMove(state: CubeState, move: CubeMove): CubeState {
-        // Apply the move to the cube state using standard cube permutation
-        val cp = state.cp.copyOf()
-        val co = state.co.copyOf()
-        val ep = state.ep.copyOf()
-        val eo = state.eo.copyOf()
-
-        val moveDef = MOVE_DEFINITIONS[move.face] ?: return state
-        val times = if (move.direction == MoveDirection.CW) 1 else 3
-
-        repeat(times) {
-            applyPermutation(cp, co, moveDef.cornerPerm, moveDef.cornerOrient, 3)
-            applyPermutation(ep, eo, moveDef.edgePerm, moveDef.edgeOrient, 2)
-        }
-
-        return CubeState(cp, co, ep, eo)
-    }
-
-    private fun applyPermutation(
-        perm: IntArray, orient: IntArray,
-        cycle: IntArray, orientDelta: IntArray,
-        orientMod: Int,
-    ) {
-        val lastPerm = perm[cycle.last()]
-        val lastOrient = orient[cycle.last()]
-        for (i in cycle.size - 1 downTo 1) {
-            perm[cycle[i]] = perm[cycle[i - 1]]
-            orient[cycle[i]] = (orient[cycle[i - 1]] + orientDelta[i]) % orientMod
-        }
-        perm[cycle[0]] = lastPerm
-        orient[cycle[0]] = (lastOrient + orientDelta[0]) % orientMod
-    }
-
-    companion object {
-        // Move definitions: corner and edge cycles for each face (CW quarter turn)
-        private data class MoveDef(
-            val cornerPerm: IntArray,  // 4-element cycle
-            val cornerOrient: IntArray, // orientation deltas for the cycle
-            val edgePerm: IntArray,     // 4-element cycle
-            val edgeOrient: IntArray,   // orientation deltas for the cycle
-        )
-
-        // Corners: URF=0, UFL=1, ULB=2, UBR=3, DFR=4, DLF=5, DBL=6, DRB=7
-        // Edges: UR=0, UF=1, UL=2, UB=3, DR=4, DF=5, DL=6, DB=7, FR=8, FL=9, BL=10, BR=11
-        private val MOVE_DEFINITIONS = mapOf(
-            CubeFace.U to MoveDef(
-                cornerPerm = intArrayOf(0, 1, 2, 3),
-                cornerOrient = intArrayOf(0, 0, 0, 0),
-                edgePerm = intArrayOf(0, 1, 2, 3),
-                edgeOrient = intArrayOf(0, 0, 0, 0),
-            ),
-            CubeFace.R to MoveDef(
-                cornerPerm = intArrayOf(0, 3, 7, 4),
-                cornerOrient = intArrayOf(1, 2, 1, 2),
-                edgePerm = intArrayOf(0, 11, 4, 8),
-                edgeOrient = intArrayOf(0, 0, 0, 0),
-            ),
-            CubeFace.F to MoveDef(
-                cornerPerm = intArrayOf(0, 4, 5, 1),
-                cornerOrient = intArrayOf(2, 1, 2, 1),
-                edgePerm = intArrayOf(1, 8, 5, 9),
-                edgeOrient = intArrayOf(1, 1, 1, 1),
-            ),
-            CubeFace.D to MoveDef(
-                cornerPerm = intArrayOf(4, 7, 6, 5),
-                cornerOrient = intArrayOf(0, 0, 0, 0),
-                edgePerm = intArrayOf(4, 7, 6, 5),
-                edgeOrient = intArrayOf(0, 0, 0, 0),
-            ),
-            CubeFace.L to MoveDef(
-                cornerPerm = intArrayOf(1, 5, 6, 2),
-                cornerOrient = intArrayOf(2, 1, 2, 1),
-                edgePerm = intArrayOf(2, 9, 6, 10),
-                edgeOrient = intArrayOf(0, 0, 0, 0),
-            ),
-            CubeFace.B to MoveDef(
-                cornerPerm = intArrayOf(2, 6, 7, 3),
-                cornerOrient = intArrayOf(2, 1, 2, 1),
-                edgePerm = intArrayOf(3, 10, 7, 11),
-                edgeOrient = intArrayOf(1, 1, 1, 1),
-            ),
-        )
-    }
 }

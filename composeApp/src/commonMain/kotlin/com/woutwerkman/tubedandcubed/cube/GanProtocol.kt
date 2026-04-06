@@ -105,7 +105,7 @@ sealed class GanMessage {
     data class Facelets(val state: CubeState, val serial: Int) : GanMessage()
     data class Battery(val level: Int) : GanMessage()
     data class Hardware(val info: CubeHardwareInfo) : GanMessage()
-    data object Gyro : GanMessage()
+    data class Gyro(val qw: Float, val qx: Float, val qy: Float, val qz: Float) : GanMessage()
     data object Disconnect : GanMessage()
     data object Unknown : GanMessage()
 }
@@ -124,7 +124,7 @@ object GanMessageParser {
         val reader = BitReader(data)
         val eventType = reader.read(4)
         return when (eventType) {
-            0x01 -> GanMessage.Gyro // Gyro event, skip for now
+            0x01 -> parseGen2Gyro(data)
             0x02 -> parseGen2Moves(data, lastSerial)
             0x04 -> parseGen2Facelets(data)
             0x05 -> parseGen2Hardware(data)
@@ -201,6 +201,22 @@ object GanMessageParser {
         val gyro = reader.read(1) == 1
 
         return GanMessage.Hardware(CubeHardwareInfo(name, hwMajor, hwMinor, swMajor, swMinor, gyro))
+    }
+
+    private fun parseGen2Gyro(data: ByteArray): GanMessage.Gyro {
+        val reader = BitReader(data)
+        reader.skip(4) // event type
+        val qw = readSignedMagnitude16(reader)
+        val qx = readSignedMagnitude16(reader)
+        val qy = readSignedMagnitude16(reader)
+        val qz = readSignedMagnitude16(reader)
+        return GanMessage.Gyro(qw, qx, qy, qz)
+    }
+
+    private fun readSignedMagnitude16(reader: BitReader): Float {
+        val raw = reader.read(16)
+        val sign = if (raw and 0x8000 != 0) -1f else 1f
+        return sign * (raw and 0x7FFF).toFloat() / 0x7FFF.toFloat()
     }
 
     private fun parseGen2Battery(data: ByteArray): GanMessage.Battery {
@@ -299,7 +315,7 @@ object GanMessageParser {
             0x01 -> parseGen4Move(data)
             0xED -> parseGen4Facelets(data)
             0xEF -> parseGen4Battery(data, dataLength)
-            0xEC -> GanMessage.Gyro
+            0xEC -> parseGen4Gyro(data)
             0xEA -> GanMessage.Disconnect
             // Hardware sub-events 0xFA-0xFE are handled separately
             in 0xFA..0xFE -> GanMessage.Unknown // TODO: aggregate hardware sub-events
@@ -346,6 +362,16 @@ object GanMessageParser {
         eo[11] = (2 - (eo.take(11).sum() % 2)) % 2
 
         return GanMessage.Facelets(CubeState(cp, co, ep, eo), serial)
+    }
+
+    private fun parseGen4Gyro(data: ByteArray): GanMessage.Gyro {
+        val reader = BitReader(data)
+        reader.seek(16)
+        val qw = readSignedMagnitude16(reader)
+        val qx = readSignedMagnitude16(reader)
+        val qy = readSignedMagnitude16(reader)
+        val qz = readSignedMagnitude16(reader)
+        return GanMessage.Gyro(qw, qx, qy, qz)
     }
 
     private fun parseGen4Battery(data: ByteArray, dataLength: Int): GanMessage.Battery {
