@@ -97,3 +97,14 @@ compose.desktop {
         }
     }
 }
+
+tasks.register<JavaExec>("testAudio") {
+    group = "verification"
+    description = "Plays all audio sounds sequentially for verification"
+    mainClass.set("com.woutwerkman.tubedandcubed.audioguide.AudioTestMainKt")
+    dependsOn("jvmMainClasses")
+    classpath = files(
+        tasks.named("compileKotlinJvm").map { (it as org.jetbrains.kotlin.gradle.tasks.KotlinJvmCompile).destinationDirectory },
+        configurations.named("jvmRuntimeClasspath"),
+    )
+}

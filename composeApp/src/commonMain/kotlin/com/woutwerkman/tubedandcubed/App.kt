@@ -49,6 +49,9 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import com.woutwerkman.tubedandcubed.audioguide.PracticeController
+import com.woutwerkman.tubedandcubed.audioguide.PracticeScreen
+import com.woutwerkman.tubedandcubed.audioguide.createAudioPlayer
 import com.woutwerkman.tubedandcubed.cube.ConnectionState
 import com.woutwerkman.tubedandcubed.cube.Cube3DView
 import com.woutwerkman.tubedandcubed.cube.CubeMove
@@ -113,6 +116,8 @@ fun App() {
                         battery = battery,
                         hardwareName = hardware?.name,
                         gyro = gyro,
+                        manager = manager,
+                        scope = scope,
                         onDisconnect = { manager.disconnect() },
                     )
                 }
@@ -212,8 +217,33 @@ private fun ConnectedScreen(
     battery: Int,
     hardwareName: String?,
     gyro: FloatArray?,
+    manager: GanCubeManager,
+    scope: kotlinx.coroutines.CoroutineScope,
     onDisconnect: () -> Unit,
 ) {
+    var practiceMode by remember { mutableStateOf(false) }
+    val audioPlayer = createAudioPlayer()
+    val practiceController = remember(audioPlayer) {
+        PracticeController(audioPlayer, scope)
+    }
+
+    // Wire moves from GanCubeManager to PracticeController via SharedFlow
+    androidx.compose.runtime.LaunchedEffect(practiceMode) {
+        if (practiceMode) {
+            manager.moveEvents.collect { move ->
+                practiceController.onMoveReceived(move, move.timestampMs)
+            }
+        }
+    }
+
+    if (practiceMode) {
+        PracticeScreen(
+            controller = practiceController,
+            onBack = { practiceMode = false },
+        )
+        return
+    }
+
     val scrollState = rememberScrollState()
     Box(modifier = Modifier.fillMaxSize()) {
         Column(
@@ -251,6 +281,18 @@ private fun ConnectedScreen(
                     Text("Disconnect")
                 }
             }
+        }
+
+        Spacer(Modifier.height(16.dp))
+
+        Button(
+            onClick = {
+                practiceMode = true
+                practiceController.startNewRound()
+            },
+            modifier = Modifier.fillMaxWidth(),
+        ) {
+            Text("Practice Mode")
         }
 
         Spacer(Modifier.height(16.dp))

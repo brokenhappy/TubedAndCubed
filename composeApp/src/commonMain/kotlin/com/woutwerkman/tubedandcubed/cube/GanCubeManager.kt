@@ -9,8 +9,11 @@ import kotlin.uuid.ExperimentalUuidApi
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.MutableSharedFlow
 import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.SharedFlow
 import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.asSharedFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.filter
 import kotlinx.coroutines.flow.map
@@ -41,6 +44,9 @@ class GanCubeManager(private val scope: CoroutineScope) {
 
     private val _moves = MutableStateFlow<List<CubeMove>>(emptyList())
     val moves: StateFlow<List<CubeMove>> = _moves.asStateFlow()
+
+    private val _moveEvents = MutableSharedFlow<CubeMove>(extraBufferCapacity = 64)
+    val moveEvents: SharedFlow<CubeMove> = _moveEvents.asSharedFlow()
 
     private val _battery = MutableStateFlow(-1)
     val battery: StateFlow<Int> = _battery.asStateFlow()
@@ -210,6 +216,9 @@ class GanCubeManager(private val scope: CoroutineScope) {
             }
             is GanMessage.Moves -> {
                 if (faceletsReceived && message.moves.isNotEmpty()) {
+                    for (move in message.moves) {
+                        _moveEvents.tryEmit(move)
+                    }
                     _moves.update { current ->
                         (current + message.moves).takeLast(100)
                     }
