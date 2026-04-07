@@ -179,12 +179,15 @@ fun CubeState.applyMove(move: CubeMove): CubeState {
     }
 }
 
+@kotlinx.serialization.Serializable
 enum class CubeFace(val notation: String) {
     U("U"), R("R"), F("F"), D("D"), L("L"), B("B");
 }
 
+@kotlinx.serialization.Serializable
 enum class MoveDirection { CW, CCW }
 
+@kotlinx.serialization.Serializable
 data class CubeMove(
     val face: CubeFace,
     val direction: MoveDirection,

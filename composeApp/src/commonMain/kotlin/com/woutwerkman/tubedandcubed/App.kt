@@ -50,7 +50,11 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.woutwerkman.tubedandcubed.audioguide.PracticeController
 import com.woutwerkman.tubedandcubed.audioguide.PracticeScreen
+import com.woutwerkman.tubedandcubed.audioguide.SolveRecord
+import com.woutwerkman.tubedandcubed.audioguide.SolveRepository
+import com.woutwerkman.tubedandcubed.audioguide.StatsScreen
 import com.woutwerkman.tubedandcubed.audioguide.createAudioPlayer
+import com.woutwerkman.tubedandcubed.audioguide.solveRecords
 import com.woutwerkman.tubedandcubed.cube.ConnectionState
 import com.woutwerkman.tubedandcubed.cube.Cube3DView
 import com.woutwerkman.tubedandcubed.cube.CubeMove
@@ -221,9 +225,19 @@ private fun ConnectedScreen(
     onDisconnect: () -> Unit,
 ) {
     var practiceMode by remember { mutableStateOf(false) }
+    var showStats by remember { mutableStateOf(false) }
     val audioPlayer = createAudioPlayer()
     val practiceController = remember(audioPlayer) {
         PracticeController(audioPlayer, scope)
+    }
+    val solveRecords = remember { mutableStateListOf<SolveRecord>().also { it.addAll(SolveRepository.loadAll()) } }
+
+    // Collect solve records from the practice controller
+    androidx.compose.runtime.LaunchedEffect(practiceController) {
+        solveRecords(practiceController.transitions).collect { record ->
+            solveRecords.add(record)
+            SolveRepository.save(solveRecords.toList())
+        }
     }
 
     // Wire moves from GanCubeManager to PracticeController via SharedFlow
@@ -233,6 +247,14 @@ private fun ConnectedScreen(
                 practiceController.onMoveReceived(move, move.timestampMs)
             }
         }
+    }
+
+    if (showStats) {
+        StatsScreen(
+            records = solveRecords.toList(),
+            onBack = { showStats = false },
+        )
+        return
     }
 
     if (practiceMode) {
@@ -284,14 +306,25 @@ private fun ConnectedScreen(
 
         Spacer(Modifier.height(16.dp))
 
-        Button(
-            onClick = {
-                practiceMode = true
-                practiceController.startNewRound()
-            },
+        Row(
             modifier = Modifier.fillMaxWidth(),
+            horizontalArrangement = Arrangement.spacedBy(8.dp),
         ) {
-            Text("Practice Mode")
+            Button(
+                onClick = {
+                    practiceMode = true
+                    practiceController.startNewRound()
+                },
+                modifier = Modifier.weight(1f),
+            ) {
+                Text("Practice")
+            }
+            OutlinedButton(
+                onClick = { showStats = true },
+                modifier = Modifier.weight(1f),
+            ) {
+                Text("Stats (${solveRecords.size})")
+            }
         }
 
         Spacer(Modifier.height(16.dp))

@@ -5,8 +5,10 @@ import com.woutwerkman.tubedandcubed.cube.CubeMove
 import com.woutwerkman.tubedandcubed.cube.MoveDirection
 import kotlin.random.Random
 
+@kotlinx.serialization.Serializable
 enum class MoveType { CW, CCW, DOUBLE }
 
+@kotlinx.serialization.Serializable
 data class ScrambleMove(val face: CubeFace, val type: MoveType) {
     /**
      * Converts to expected quarter turns using GAN cube direction convention.

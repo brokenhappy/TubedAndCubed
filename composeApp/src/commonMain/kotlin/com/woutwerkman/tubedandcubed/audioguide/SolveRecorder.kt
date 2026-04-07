@@ -48,7 +48,7 @@ fun solveRecords(transitions: Flow<TransitionResult>): Flow<SolveRecord> =
                                 scramble = state.scrambleMoves,
                                 moves = state.solveMoves,
                                 solveTime = solveTime,
-                                timestamp = (state.solveStartTimeMs ?: 0L) + solveTime.inWholeMilliseconds,
+                                timestamp = currentEpochMillis(),
                             ),
                         )
                     } else {
@@ -64,7 +64,7 @@ fun solveRecords(transitions: Flow<TransitionResult>): Flow<SolveRecord> =
                             scramble = prevPhase.scrambleMoves,
                             moves = emptyList(),
                             solveTime = Duration.ZERO,
-                            timestamp = 0L,
+                            timestamp = currentEpochMillis(),
                         ),
                     )
                 }
