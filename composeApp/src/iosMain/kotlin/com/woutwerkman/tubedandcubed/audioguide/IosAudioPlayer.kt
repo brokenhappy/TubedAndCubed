@@ -1,6 +1,10 @@
+@file:OptIn(kotlinx.cinterop.ExperimentalForeignApi::class, kotlinx.cinterop.BetaInteropApi::class)
+
 package com.woutwerkman.tubedandcubed.audioguide
 
 import com.woutwerkman.tubedandcubed.cube.CubeFace
+import kotlinx.cinterop.ObjCSignatureOverride
+import kotlinx.coroutines.CancellableContinuation
 import kotlinx.coroutines.suspendCancellableCoroutine
 import platform.AVFAudio.AVAudioSession
 import platform.AVFAudio.AVAudioSessionCategoryPlayback
@@ -8,6 +12,7 @@ import platform.AVFAudio.AVSpeechSynthesisVoice
 import platform.AVFAudio.AVSpeechSynthesizer
 import platform.AVFAudio.AVSpeechSynthesizerDelegateProtocol
 import platform.AVFAudio.AVSpeechUtterance
+import platform.AVFAudio.AVSpeechUtteranceDefaultSpeechRate
 import platform.darwin.NSObject
 import kotlin.coroutines.resume
 
@@ -19,8 +24,7 @@ class IosAudioPlayer : AudioPlayer {
 
     init {
         val session = AVAudioSession.sharedInstance()
-        session.setCategory(AVAudioSessionCategoryPlayback, error = null)
-        session.setActive(true, error = null)
+        session.setCategory(AVAudioSessionCategoryPlayback, null)
     }
 
     override suspend fun play(sound: PlayableSound) {
@@ -52,30 +56,35 @@ class IosAudioPlayer : AudioPlayer {
     }
 
     private suspend fun speak(text: String, rate: Float = 1.0f) = suspendCancellableCoroutine { cont ->
-        val utterance = AVSpeechUtterance(string = text).apply {
-            this.rate = rate * AVSpeechUtterance.defaultSpeechRate
+        val utterance = AVSpeechUtterance.speechUtteranceWithString(text).apply {
+            this.rate = rate * AVSpeechUtteranceDefaultSpeechRate
             voice = AVSpeechSynthesisVoice.voiceWithLanguage("en-US")
         }
 
-        val delegate = object : NSObject(), AVSpeechSynthesizerDelegateProtocol {
-            override fun speechSynthesizer(
-                synthesizer: AVSpeechSynthesizer,
-                didFinishSpeechUtterance: AVSpeechUtterance,
-            ) {
-                if (cont.isActive) cont.resume(Unit)
-            }
-
-            override fun speechSynthesizer(
-                synthesizer: AVSpeechSynthesizer,
-                didCancelSpeechUtterance: AVSpeechUtterance,
-            ) {
-                if (cont.isActive) cont.resume(Unit)
-            }
-        }
-
+        val delegate = SpeechDelegate(cont)
         currentDelegate = delegate
         synthesizer.delegate = delegate
         synthesizer.speakUtterance(utterance)
     }
-}
 
+    private class SpeechDelegate(
+        private val cont: CancellableContinuation<Unit>,
+    ) : NSObject(), AVSpeechSynthesizerDelegateProtocol {
+
+        @ObjCSignatureOverride
+        override fun speechSynthesizer(
+            synthesizer: AVSpeechSynthesizer,
+            didFinishSpeechUtterance: AVSpeechUtterance,
+        ) {
+            if (cont.isActive) cont.resume(Unit)
+        }
+
+        @ObjCSignatureOverride
+        override fun speechSynthesizer(
+            synthesizer: AVSpeechSynthesizer,
+            didCancelSpeechUtterance: AVSpeechUtterance,
+        ) {
+            if (cont.isActive) cont.resume(Unit)
+        }
+    }
+}
