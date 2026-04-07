@@ -128,6 +128,8 @@ class GanCubeManager(private val scope: CoroutineScope) {
                     val decrypted = encrypter!!.decrypt(data)
                     handleMessage(decrypted, p)
                 }
+            } catch (e: kotlin.coroutines.cancellation.CancellationException) {
+                throw e
             } catch (e: Exception) {
                 _connectionState.value = ConnectionState.Error(e.message ?: "Connection failed")
             }
@@ -210,6 +212,10 @@ class GanCubeManager(private val scope: CoroutineScope) {
                 if (faceletsReceived && message.moves.isNotEmpty()) {
                     _moves.update { current ->
                         (current + message.moves).takeLast(100)
+                    }
+                    // Apply moves locally for instant visual feedback
+                    _cubeState.update { state ->
+                        message.moves.fold(state) { s, m -> s.applyMove(m) }
                     }
                 }
                 lastMoveSerial = message.serial

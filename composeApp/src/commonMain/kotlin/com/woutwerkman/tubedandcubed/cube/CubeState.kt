@@ -14,6 +14,7 @@ data class CubeState(
         // Corners
         for (i in 0..7) {
             val perm = cp[i]
+            if (perm !in 0..7) continue
             val orient = co[i]
             for (f in 0..2) {
                 val faceletIndex = CORNER_FACELETS[i][(f + orient) % 3]
@@ -24,6 +25,7 @@ data class CubeState(
         // Edges
         for (i in 0..11) {
             val perm = ep[i]
+            if (perm !in 0..11) continue
             val orient = eo[i]
             for (f in 0..1) {
                 val faceletIndex = EDGE_FACELETS[i][(f + orient) % 2]
@@ -110,6 +112,70 @@ data class CubeState(
             intArrayOf(5, 4), // BL
             intArrayOf(5, 1), // BR
         )
+    }
+}
+
+// Move definitions using Kociemba's permutation tables.
+// cp/ep[i] = which position the piece at position i comes from after a CW move.
+// co/eo[i] = orientation delta added to the piece arriving at position i.
+private class MoveDef(
+    val cp: IntArray, val co: IntArray,
+    val ep: IntArray, val eo: IntArray,
+)
+
+// Order: U, R, F, D, L, B (matches CubeFace ordinal)
+private val MOVE_DEFS = arrayOf(
+    MoveDef( // U
+        cp = intArrayOf(3, 0, 1, 2, 4, 5, 6, 7),
+        co = intArrayOf(0, 0, 0, 0, 0, 0, 0, 0),
+        ep = intArrayOf(3, 0, 1, 2, 4, 5, 6, 7, 8, 9, 10, 11),
+        eo = intArrayOf(0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0),
+    ),
+    MoveDef( // R
+        cp = intArrayOf(4, 1, 2, 0, 7, 5, 6, 3),
+        co = intArrayOf(2, 0, 0, 1, 1, 0, 0, 2),
+        ep = intArrayOf(8, 1, 2, 3, 11, 5, 6, 7, 4, 9, 10, 0),
+        eo = intArrayOf(0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0),
+    ),
+    MoveDef( // F
+        cp = intArrayOf(1, 5, 2, 3, 0, 4, 6, 7),
+        co = intArrayOf(1, 2, 0, 0, 2, 1, 0, 0),
+        ep = intArrayOf(0, 9, 2, 3, 4, 8, 6, 7, 1, 5, 10, 11),
+        eo = intArrayOf(0, 1, 0, 0, 0, 1, 0, 0, 1, 1, 0, 0),
+    ),
+    MoveDef( // D
+        cp = intArrayOf(0, 1, 2, 3, 5, 6, 7, 4),
+        co = intArrayOf(0, 0, 0, 0, 0, 0, 0, 0),
+        ep = intArrayOf(0, 1, 2, 3, 5, 6, 7, 4, 8, 9, 10, 11),
+        eo = intArrayOf(0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0),
+    ),
+    MoveDef( // L
+        cp = intArrayOf(0, 2, 6, 3, 4, 1, 5, 7),
+        co = intArrayOf(0, 1, 2, 0, 0, 2, 1, 0),
+        ep = intArrayOf(0, 1, 10, 3, 4, 5, 9, 7, 8, 2, 6, 11),
+        eo = intArrayOf(0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0),
+    ),
+    MoveDef( // B
+        cp = intArrayOf(0, 1, 3, 7, 4, 5, 2, 6),
+        co = intArrayOf(0, 0, 1, 2, 0, 0, 2, 1),
+        ep = intArrayOf(0, 1, 2, 11, 4, 5, 6, 10, 8, 9, 3, 7),
+        eo = intArrayOf(0, 0, 0, 1, 0, 0, 0, 1, 0, 0, 1, 1),
+    ),
+)
+
+private fun CubeState.applyCwMove(def: MoveDef): CubeState = CubeState(
+    cp = IntArray(8) { cp[def.cp[it]] },
+    co = IntArray(8) { (co[def.cp[it]] + def.co[it]) % 3 },
+    ep = IntArray(12) { ep[def.ep[it]] },
+    eo = IntArray(12) { (eo[def.ep[it]] + def.eo[it]) % 2 },
+)
+
+fun CubeState.applyMove(move: CubeMove): CubeState {
+    val def = MOVE_DEFS[move.face.ordinal]
+    return if (move.direction == MoveDirection.CCW) {
+        applyCwMove(def)
+    } else {
+        applyCwMove(def).applyCwMove(def).applyCwMove(def)
     }
 }
 
