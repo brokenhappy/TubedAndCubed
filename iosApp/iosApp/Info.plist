@@ -8,5 +8,10 @@
 	<string>TubedAndCubed needs Bluetooth to connect to your GAN smart cube.</string>
 	<key>NSBluetoothPeripheralUsageDescription</key>
 	<string>TubedAndCubed needs Bluetooth to connect to your GAN smart cube.</string>
+	<key>UIBackgroundModes</key>
+	<array>
+		<string>audio</string>
+		<string>bluetooth-central</string>
+	</array>
 </dict>
 </plist>
