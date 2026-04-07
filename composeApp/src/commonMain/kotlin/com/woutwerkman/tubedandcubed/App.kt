@@ -10,6 +10,7 @@ import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
@@ -213,10 +214,12 @@ private fun ConnectedScreen(
     gyro: FloatArray?,
     onDisconnect: () -> Unit,
 ) {
-    Column(
-        modifier = Modifier.fillMaxSize().verticalScroll(rememberScrollState()),
-        horizontalAlignment = Alignment.CenterHorizontally,
-    ) {
+    val scrollState = rememberScrollState()
+    Box(modifier = Modifier.fillMaxSize()) {
+        Column(
+            modifier = Modifier.fillMaxSize().verticalScroll(scrollState),
+            horizontalAlignment = Alignment.CenterHorizontally,
+        ) {
         // Header
         Row(
             modifier = Modifier.fillMaxWidth(),
@@ -298,6 +301,28 @@ private fun ConnectedScreen(
                 for (move in moves.takeLast(50)) {
                     MoveChip(move)
                 }
+            }
+        }
+    }
+        val maxScroll = scrollState.maxValue.toFloat()
+        if (maxScroll > 0f) {
+            val fraction = scrollState.value / maxScroll
+            Canvas(
+                modifier = Modifier
+                    .align(Alignment.CenterEnd)
+                    .fillMaxHeight()
+                    .width(6.dp)
+                    .padding(vertical = 4.dp),
+            ) {
+                val trackHeight = size.height
+                val thumbHeight = (trackHeight * trackHeight / (trackHeight + maxScroll)).coerceAtLeast(24.dp.toPx())
+                val thumbOffset = fraction * (trackHeight - thumbHeight)
+                drawRoundRect(
+                    color = Color.Gray.copy(alpha = 0.4f),
+                    topLeft = Offset(0f, thumbOffset),
+                    size = Size(size.width, thumbHeight),
+                    cornerRadius = androidx.compose.ui.geometry.CornerRadius(size.width / 2f),
+                )
             }
         }
     }
